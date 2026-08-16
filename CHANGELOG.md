@@ -2,6 +2,12 @@
 
 모든 눈에 띄는 변경 사항은 이 파일에 기록합니다.
 
+## [Unreleased]
+- feat: `createPost({ galleryType })`로 PC 마이너·미니·인물 갤러리 글쓰기 지원
+- feat: PC 이미지 앞·뒤 HTML과 최대 50장 순서 업로드 지원
+- safety: PC 최종 제출은 한 번만 전송하고 `v3`, `captcha`, 거절, 불명확 결과를 구조화
+- test: 빌드 후에도 동작하는 무출력 타입 검사와 최신 `agent-base` Jest 변환 지원
+
 ## [1.15.1] - 2026-07-27
 - fix: 체크하지 않은 이미지 서명 필드가 자동 전송되던 문제 수정
 - feat: `createPost()`에 기본값 `false`인 `signmark` 옵션 추가

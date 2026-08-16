@@ -13,8 +13,8 @@ import type {
   GetPostsOptions,
   MobileLoginOptions,
   MobileLoginResult,
-  MobileCreatePostOptions,
-  MobileCreatePostResult,
+  CreatePostOptions,
+  CreatePostResult,
   MobileDeletePostOptions,
   MobileDeletePostResult,
   MobileCreateCommentOptions,
@@ -76,7 +76,8 @@ async function mobileLogin(options: MobileLoginOptions): Promise<MobileLoginResu
   return auth.mobileLogin(options);
 }
 
-async function createPost(options: MobileCreatePostOptions): Promise<MobileCreatePostResult> {
+async function createPost(options: CreatePostOptions): Promise<CreatePostResult> {
+  if ('galleryType' in options && options.galleryType) return scraper.createPcPost(options);
   return scraper.createMobilePost(options);
 }
 

@@ -233,6 +233,51 @@ export interface MobileCreatePostResult {
   imageUrls?: string[];
 }
 
+export interface PcPostImage {
+  data: Buffer;
+  filename: string;
+  contentType?: string;
+}
+
+export type PcPostStatus = 'posted' | 'challenge-required' | 'rejected' | 'ambiguous';
+export type PcPostChallenge = 'captcha' | 'recaptcha-v3';
+
+export interface PcSubmitClassification {
+  success: boolean;
+  status: PcPostStatus;
+  definitive: boolean;
+  postId?: string;
+  challenge?: PcPostChallenge;
+  reason?: string;
+}
+
+export interface PcCreatePostOptions {
+  galleryId: string;
+  galleryType: ManagerGalleryType;
+  subject: string;
+  /** HTML inserted before uploaded images. */
+  content: string;
+  /** HTML inserted after uploaded images. */
+  afterImagesContent?: string;
+  headText?: string | number;
+  /** PC posting requires a logged-in CookieJar. */
+  jar: CookieJar;
+  userAgent?: string;
+  proxy?: ProxyConfig;
+  extraFields?: Record<string, string | undefined>;
+  images?: PcPostImage[];
+  signmark?: boolean;
+}
+
+export interface PcCreatePostResult extends PcSubmitClassification {
+  responseStatus: number;
+  redirectUrl?: string;
+  imageUrls?: string[];
+}
+
+export type CreatePostOptions = MobileCreatePostOptions | PcCreatePostOptions;
+export type CreatePostResult = MobileCreatePostResult | PcCreatePostResult;
+
 export interface MobileDeletePostOptions {
   galleryId: string;
   postId: string | number;

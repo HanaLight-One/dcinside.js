@@ -4,6 +4,8 @@ jest.mock('../src/scraper', () => ({
   scrapeBoardPage: jest.fn(),
   getPostContent: jest.fn(),
   getMobilePostContent: jest.fn(),
+  createMobilePost: jest.fn(),
+  createPcPost: jest.fn(),
 }));
 
 jest.mock('../src/util', () => ({
@@ -12,7 +14,13 @@ jest.mock('../src/util', () => ({
 }));
 
 const { CookieJar } = require('tough-cookie');
-const { scrapeBoardPage, getPostContent, getMobilePostContent } = require('../src/scraper');
+const {
+  scrapeBoardPage,
+  getPostContent,
+  getMobilePostContent,
+  createMobilePost,
+  createPcPost,
+} = require('../src/scraper');
 const { delay, getRandomUserAgent } = require('../src/util');
 
 // Require after mocks
@@ -91,6 +99,28 @@ describe('Public API (index.js) - unit (mocked)', () => {
     await api.getPost({ galleryId: 'g', postNo: '123', proxy });
 
     expect(getMobilePostContent).toHaveBeenCalledWith('g', '123', { proxy });
+  });
+
+  test('createPost keeps the mobile writer as the backward-compatible default', async () => {
+    createMobilePost.mockResolvedValue({ success: true, postId: '1' });
+    const options = { galleryId: 'chatgpt', subject: '제목', content: '본문' };
+
+    await expect(api.createPost(options)).resolves.toEqual({ success: true, postId: '1' });
+
+    expect(createMobilePost).toHaveBeenCalledWith(options);
+    expect(createPcPost).not.toHaveBeenCalled();
+  });
+
+  test('createPost routes an explicit mini gallery through the PC writer', async () => {
+    createPcPost.mockResolvedValue({ success: false, status: 'challenge-required' });
+    const options = {
+      galleryId: 'soonham', galleryType: 'mini', subject: '제목', content: '본문', jar: new CookieJar(),
+    };
+
+    await expect(api.createPost(options)).resolves.toEqual({ success: false, status: 'challenge-required' });
+
+    expect(createPcPost).toHaveBeenCalledWith(options);
+    expect(createMobilePost).not.toHaveBeenCalled();
   });
 
   test('getPosts iterates via mobile parser, calls delay, onProgress, and returns posts', async () => {

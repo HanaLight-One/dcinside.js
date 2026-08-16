@@ -4,6 +4,7 @@ const { getCommentsForPost } = require('./comments');
 const { extractText, replaceImagesWithPlaceholder, processImages } = require('./html');
 const { getMobilePostContent, parseMobilePostHtml } = require('./mobilePost');
 const { createMobilePost, deleteMobilePost } = require('../../post/mobileWrite');
+const { createPcPost, parsePcSubmitResponse, resolvePcGalleryType } = require('../../post/pcWrite');
 const { createMobileComment, deleteMobileComment } = require('../../comment/mobileComment');
 const { recommendBestPost } = require('../../post/bestRecommend');
 const { bumpManagerPost } = require('../../post/managerBump');
@@ -20,6 +21,9 @@ module.exports = {
   getMobilePostContent,
   parseMobilePostHtml,
   createMobilePost,
+  createPcPost,
+  parsePcSubmitResponse,
+  resolvePcGalleryType,
   deleteMobilePost,
   createMobileComment,
   deleteMobileComment,

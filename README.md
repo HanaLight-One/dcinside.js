@@ -201,6 +201,51 @@ const dc = require('@gurumnyang/dcinside.js');
 })();
 ```
 
+### PC 마이너·미니·인물 갤러리 글쓰기
+
+`createPost()`에 `galleryType`을 지정하면 로그인 `CookieJar`를 재사용해 PC
+글쓰기 계약을 사용합니다. 지원 값은 `minor`, `mini`, `person`입니다. 이미지는
+`content`와 `afterImagesContent` 사이에 순서대로 들어갑니다.
+
+```javascript
+const dc = require('@gurumnyang/dcinside.js');
+
+const login = await dc.mobileLogin({
+  code: process.env.DC_ID,
+  password: process.env.DC_PW,
+});
+if (!login.success) throw new Error(login.reason || '로그인 실패');
+
+const write = await dc.createPost({
+  galleryId: 'soonham',
+  galleryType: 'mini',
+  subject: '테스트 제목',
+  content: '<p>이미지 앞 본문</p>',
+  afterImagesContent: '<p>이미지 뒤 본문</p>',
+  headText: 0,
+  jar: login.jar,
+  images: [{
+    data: require('fs').readFileSync('./example.png'),
+    filename: 'example.png',
+    contentType: 'image/png',
+  }],
+});
+
+if (write.status === 'challenge-required') {
+  console.log('브라우저 확인 필요:', write.challenge);
+} else if (write.status === 'ambiguous') {
+  console.log('자동 재시도 금지:', write.reason);
+} else if (!write.success) {
+  console.log('등록 거절:', write.reason);
+} else {
+  console.log('등록된 게시글 번호:', write.postId);
+}
+```
+
+PC 최종 제출은 자동 재시도하지 않습니다. `false||v3`와 `false||captcha`는
+각각 `challenge-required`로 반환하고, 제출 뒤 네트워크 단절이나 글 번호 없는
+수락 응답만 `ambiguous`로 분류합니다.
+
 기본 `galleryType`은 마이너 갤러리인 `minor`입니다. 미니 갤러리는 `mini`, 인물 갤러리는 `person`을 지정할 수 있습니다. 고정글이나 공지는 DCInside 정책상 끌올할 수 없습니다.
 
 ### 갤러리 말머리 조회 및 관리자 변경
@@ -455,10 +500,11 @@ PC(레거시) 파서로 게시글 내용을 가져옵니다. 인터페이스는 
 
 #### `createPost(options)`
 
-모바일 글쓰기 폼을 사용해 게시글을 등록합니다.
+`galleryType`이 없으면 모바일 글쓰기 폼을 사용합니다. `minor`, `mini`,
+`person` 중 하나를 지정하면 로그인 세션이 필수인 PC 글쓰기 폼을 사용합니다.
 
 **매개변수:**
-- `options` (MobileCreatePostOptions)
+- `options` (`MobileCreatePostOptions | PcCreatePostOptions`)
   - `galleryId` (string): 갤러리 ID (required)
   - `subject` (string): 말머리/제목 (required)
   - `content` (string): 본문 (required)
@@ -474,9 +520,12 @@ PC(레거시) 파서로 게시글 내용을 가져옵니다. 인터페이스는 
     - `filename` (string): DCInside에 전달할 파일명
     - `contentType` (string): `image/jpeg`, `image/png` 같은 MIME 타입
   - `signmark` (boolean, optional): `true`일 때만 첨부 이미지에 디시 로고와 작성자 닉네임을 표기 (기본값: `false`)
+  - `galleryType` (`minor | mini | person`, PC only): PC 갤러리 종류
+  - `afterImagesContent` (string, PC only): 첨부 이미지 뒤에 붙일 HTML
+  - PC 글쓰기는 로그인 `jar`가 필수이며 `status`, `definitive`, `challenge`, `reason`으로 결과를 구조화함
 
 **반환값:**
-- `Promise<MobileCreatePostResult>`: 성공 여부, 게시글 번호, 리다이렉트 URL, 업로드된 `imageUrls`, 서버 메시지 등을 담은 객체
+- `Promise<MobileCreatePostResult | PcCreatePostResult>`: 성공 여부, 게시글 번호, 리다이렉트 URL, 업로드된 `imageUrls`와 구조화된 PC 제출 상태를 담은 객체
 
 ---
 

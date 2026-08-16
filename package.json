@@ -8,7 +8,7 @@
     "prestart": "npm run build",
     "start": "node dist/src/cli/entry.js",
     "test": "jest",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
     "build": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true });\" && tsc -p tsconfig.json",
     "prepare": "npm run build",
     "tui": "node dist/src/cli/terminal.js"

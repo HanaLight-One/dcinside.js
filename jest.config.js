@@ -5,5 +5,5 @@ module.exports = {
   transform: {
     '^.+\\.(ts|js)$': ['ts-jest', { tsconfig: { allowJs: true } }],
   },
-  transformIgnorePatterns: ['/node_modules/(?!(axios-cookiejar-support|http-cookie-agent)/)'],
+  transformIgnorePatterns: ['/node_modules/(?!(axios-cookiejar-support|http-cookie-agent|agent-base)/)'],
 };
