@@ -520,11 +520,13 @@ PC(레거시) 파서로 게시글 내용을 가져옵니다. 인터페이스는 
   - `jar` (CookieJar, optional): 로그인으로 확보한 쿠키를 전달할 때 사용
   - `userAgent` (string, optional): 커스텀 User-Agent
   - `extraFields` (object, optional): 추가 폼 필드 강제 입력
-  - `images` (MobilePostImage[], optional): 모바일 이미지 업로드 엔드포인트에 순서대로 전송해 본문 끝에 삽입할 이미지
+  - `images` (MobilePostImage[], optional): 모바일 이미지 업로드 엔드포인트에 순서대로 전송할 이미지
     - `data` (Buffer): 이미지 원본 바이트
     - `filename` (string): DCInside에 전달할 파일명
     - `contentType` (string): `image/jpeg`, `image/png` 같은 MIME 타입
   - `signmark` (boolean, optional): `true`일 때만 첨부 이미지에 디시 로고와 작성자 닉네임을 표기 (기본값: `false`)
+  - `imagePosition` (`start | end | inline`, mobile only): 이미지 위치. `inline`은 `{{DC_IMAGE_1}}`부터 순서대로 정확히 한 번씩 치환
+  - `disableImageWatermark` (boolean, mobile only, deprecated): 기존 게시기 호환 옵션. 새 코드는 `signmark: false` 사용
   - `galleryType` (`minor | mini | person`, PC only): PC 갤러리 종류
   - `afterImagesContent` (string, PC only): 첨부 이미지 뒤에 붙일 HTML
   - `beforeSubmit` (function, PC only): 단 한 번의 최종 제출 직전에 실행할 영수증 콜백

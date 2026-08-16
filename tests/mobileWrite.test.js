@@ -115,6 +115,59 @@ test('createMobilePost appends images to upload[] in order', async () => {
   });
 });
 
+test('createMobilePost supports start and inline image placement', async () => {
+  const post = jest.fn((url) => {
+    if (url.endsWith('/ajax/i_filter')) return Promise.resolve({ data: { result: true }, status: 200 });
+    if (url.endsWith('/upload_img.php')) {
+      return Promise.resolve({ data: { result: true, thumb: ['thumb-1', 'thumb-2'] }, status: 200 });
+    }
+    return Promise.resolve({ data: 'ok', status: 200 });
+  });
+  mobileCommon.createMobileClient.mockReturnValue({ post });
+  const images = [
+    { data: Buffer.from('one'), filename: 'one.png', contentType: 'image/png' },
+    { data: Buffer.from('two'), filename: 'two.png', contentType: 'image/png' },
+  ];
+
+  await createMobilePost({
+    galleryId: 'chatgpt', subject: 'start', content: 'body', jar: new CookieJar(),
+    images, imagePosition: 'start',
+  });
+  const startMemo = formInstances[1].parts.find(part => part.name === 'memo').value;
+  expect(startMemo.indexOf('thumb-1')).toBeLessThan(startMemo.indexOf('body'));
+
+  formInstances.length = 0;
+  await createMobilePost({
+    galleryId: 'chatgpt', subject: 'inline',
+    content: 'before{{DC_IMAGE_1}}middle{{DC_IMAGE_2}}after',
+    jar: new CookieJar(), images, imagePosition: 'inline',
+  });
+  const inlineMemo = formInstances[1].parts.find(part => part.name === 'memo').value;
+  expect(inlineMemo).not.toContain('{{DC_IMAGE_');
+  expect(inlineMemo.indexOf('before')).toBeLessThan(inlineMemo.indexOf('thumb-1'));
+  expect(inlineMemo.indexOf('thumb-1')).toBeLessThan(inlineMemo.indexOf('middle'));
+  expect(inlineMemo.indexOf('middle')).toBeLessThan(inlineMemo.indexOf('thumb-2'));
+  expect(inlineMemo.indexOf('thumb-2')).toBeLessThan(inlineMemo.indexOf('after'));
+});
+
+test('createMobilePost rejects incomplete inline image markers', async () => {
+  mobileCommon.createMobileClient.mockReturnValue({
+    post: jest.fn((url) => {
+      if (url.endsWith('/ajax/i_filter')) return Promise.resolve({ data: { result: true }, status: 200 });
+      if (url.endsWith('/upload_img.php')) {
+        return Promise.resolve({ data: { result: true, thumb: ['thumb-1'] }, status: 200 });
+      }
+      return Promise.resolve({ data: 'ok', status: 200 });
+    }),
+  });
+
+  await expect(createMobilePost({
+    galleryId: 'chatgpt', subject: 'inline', content: 'no marker', jar: new CookieJar(),
+    images: [{ data: Buffer.from('one'), filename: 'one.png', contentType: 'image/png' }],
+    imagePosition: 'inline',
+  })).rejects.toThrow('인라인 이미지 표식 1이 정확히 한 번 필요합니다.');
+});
+
 test('createMobilePost preserves the text-only empty files field', async () => {
   mobileCommon.createMobileClient.mockReturnValue({
     post: jest.fn().mockResolvedValue({ data: 'ok', status: 200 }),

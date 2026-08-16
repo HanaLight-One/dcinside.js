@@ -165,14 +165,22 @@ export async function createMobilePost(options: MobileCreatePostOptions): Promis
     proxy,
     extraFields,
     images,
+    imagePosition = 'end',
     signmark = false,
+    disableImageWatermark = false,
   } = options;
 
   if (!galleryId) throw new Error('galleryId는 필수입니다.');
   if (!subject) throw new Error('subject는 필수입니다.');
   if (!content) throw new Error('content는 필수입니다.');
   if (images !== undefined && !Array.isArray(images)) throw new Error('images는 배열이어야 합니다.');
+  if (!['start', 'end', 'inline'].includes(imagePosition)) {
+    throw new Error("imagePosition은 'start', 'end' 또는 'inline'이어야 합니다.");
+  }
   if (typeof signmark !== 'boolean') throw new Error('signmark는 boolean이어야 합니다.');
+  if (typeof disableImageWatermark !== 'boolean') {
+    throw new Error('disableImageWatermark는 boolean이어야 합니다.');
+  }
   for (const [index, image] of (images || []).entries()) {
     if (!image || !Buffer.isBuffer(image.data) || image.data.length === 0) {
       throw new Error(`images[${index}].data는 비어 있지 않은 Buffer여야 합니다.`);
@@ -227,8 +235,23 @@ export async function createMobilePost(options: MobileCreatePostOptions): Promis
   if (!csrfToken) throw new Error('CSRF 토큰을 찾을 수 없습니다.');
 
   const imageUrls = await uploadPostImages({ client, galleryId, images: images || [], csrfToken, writeUrl, userAgent });
+  const imageBlocks = imageUrls.map(url => `<div class="block" contenteditable="false"><span class="cont img"><span class="cont-inr"><button type="button" class="sp-imgclose" style="z-index:9999;display:none;"><span class="blind">삭제</span></button><img src="${url}" onload="showRemoveBtn(this);"><span class="pos" style="display:none;"><span class="order-handle"></span></span></span></span></div><p><br></p>`);
+  const imageHtml = imageBlocks.join('');
+  let inlineContent = content;
+  if (imagePosition === 'inline') {
+    for (const [index, block] of imageBlocks.entries()) {
+      const marker = `{{DC_IMAGE_${index + 1}}}`;
+      if (inlineContent.split(marker).length !== 2) {
+        throw new Error(`인라인 이미지 표식 ${index + 1}이 정확히 한 번 필요합니다.`);
+      }
+      inlineContent = inlineContent.replace(marker, block);
+    }
+    if (/\{\{DC_IMAGE_\d+\}\}/.test(inlineContent)) {
+      throw new Error('알 수 없는 인라인 이미지 표식이 있습니다.');
+    }
+  }
   const contentWithImages = imageUrls.length
-    ? `${content}${imageUrls.map(url => `<div class="block" contenteditable="false"><span class="cont img"><span class="cont-inr"><button type="button" class="sp-imgclose" style="z-index:9999;display:none;"><span class="blind">삭제</span></button><img src="${url}" onload="showRemoveBtn(this);"><span class="pos" style="display:none;"><span class="order-handle"></span></span></span></span></div><p><br></p>`).join('')}`
+    ? imagePosition === 'start' ? `${imageHtml}${content}` : imagePosition === 'inline' ? inlineContent : `${content}${imageHtml}`
     : content;
 
   fields.id = galleryId;
@@ -264,7 +287,12 @@ export async function createMobilePost(options: MobileCreatePostOptions): Promis
   // 글쓰기 폼에서 자동 수집된 기본값이나 extraFields 값은 제거하고
   // 명시적으로 signmark=true인 경우에만 활성화합니다.
   delete fields.add_watermark;
-  if (signmark) fields.add_watermark = '1';
+  if (disableImageWatermark) {
+    for (const fieldName of ['add_watermark', 'watermark', 'image_sign', 'use_image_sign']) {
+      delete fields[fieldName];
+    }
+  }
+  if (signmark && !disableImageWatermark) fields.add_watermark = '1';
 
   const resolvedNickname = nickname || fields.gall_nickname || fields.user_id || '';
   if (resolvedNickname && !usingLogin) {

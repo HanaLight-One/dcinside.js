@@ -5,6 +5,7 @@
 ## [Unreleased]
 - feat: `createPost({ galleryType })`로 PC 마이너·미니·인물 갤러리 글쓰기 지원
 - feat: PC 이미지 앞·뒤 HTML과 최대 50장 순서 업로드 지원
+- feat: 모바일 이미지 `start`, `end`, `inline` 배치와 기존 워터마크 비활성 옵션 호환
 - safety: PC 최종 제출은 한 번만 전송하고 `v3`, `captcha`, 거절, 불명확 결과를 구조화
 - test: 빌드 후에도 동작하는 무출력 타입 검사와 최신 `agent-base` Jest 변환 지원
 

@@ -218,8 +218,12 @@ export interface MobileCreatePostOptions {
   extraFields?: Record<string, string | undefined>;
   /** Images attached in order through the mobile write form's upload[] field. */
   images?: MobilePostImage[];
+  /** Where uploaded images are inserted. Inline mode consumes {{DC_IMAGE_N}} markers. */
+  imagePosition?: 'start' | 'end' | 'inline';
   /** Add the DCInside logo and author nickname to attached images. Defaults to false. */
   signmark?: boolean;
+  /** @deprecated Use signmark: false. Kept for compatibility with existing publishers. */
+  disableImageWatermark?: boolean;
 }
 
 export interface MobileCreatePostResult {
