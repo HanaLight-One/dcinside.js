@@ -229,6 +229,7 @@ const write = await dc.createPost({
     filename: 'example.png',
     contentType: 'image/png',
   }],
+  beforeSubmit: () => writeDurableSubmittingReceipt(),
 });
 
 if (write.status === 'challenge-required') {
@@ -245,6 +246,10 @@ if (write.status === 'challenge-required') {
 PC 최종 제출은 자동 재시도하지 않습니다. `false||v3`와 `false||captcha`는
 각각 `challenge-required`로 반환하고, 제출 뒤 네트워크 단절이나 글 번호 없는
 수락 응답만 `ambiguous`로 분류합니다.
+
+`beforeSubmit`은 이미지 업로드와 폼 준비가 끝난 뒤, 단 한 번의 최종 제출 직전에
+호출됩니다. 멱등성 영수증을 이 콜백에서 기록하면 업로드 전 실패와 제출 후 불명확
+상태를 구분할 수 있습니다. 콜백이 실패하면 최종 제출은 실행되지 않습니다.
 
 기본 `galleryType`은 마이너 갤러리인 `minor`입니다. 미니 갤러리는 `mini`, 인물 갤러리는 `person`을 지정할 수 있습니다. 고정글이나 공지는 DCInside 정책상 끌올할 수 없습니다.
 
@@ -522,6 +527,7 @@ PC(레거시) 파서로 게시글 내용을 가져옵니다. 인터페이스는 
   - `signmark` (boolean, optional): `true`일 때만 첨부 이미지에 디시 로고와 작성자 닉네임을 표기 (기본값: `false`)
   - `galleryType` (`minor | mini | person`, PC only): PC 갤러리 종류
   - `afterImagesContent` (string, PC only): 첨부 이미지 뒤에 붙일 HTML
+  - `beforeSubmit` (function, PC only): 단 한 번의 최종 제출 직전에 실행할 영수증 콜백
   - PC 글쓰기는 로그인 `jar`가 필수이며 `status`, `definitive`, `challenge`, `reason`으로 결과를 구조화함
 
 **반환값:**

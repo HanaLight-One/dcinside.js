@@ -267,6 +267,8 @@ export interface PcCreatePostOptions {
   extraFields?: Record<string, string | undefined>;
   images?: PcPostImage[];
   signmark?: boolean;
+  /** Runs after uploads and form preparation, immediately before the single final submission. */
+  beforeSubmit?: () => void | Promise<void>;
 }
 
 export interface PcCreatePostResult extends PcSubmitClassification {

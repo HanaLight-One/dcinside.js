@@ -250,6 +250,8 @@ export async function createPcPost(options: PcCreatePostOptions): Promise<PcCrea
   form.set('bgm', '0');
   uploads.forEach((upload, index) => form.set(`file_write[${index}][file_no]`, upload.fileTempNo));
 
+  await options.beforeSubmit?.();
+
   let submitResponse;
   try {
     // Exactly one final submission. The library intentionally never retries this request.

@@ -59,13 +59,21 @@ describe('PC gallery writer', () => {
   });
 
   test('uploads mini-gallery images in order and submits exactly once', async () => {
+    const events = [];
     const get = jest.fn().mockResolvedValue({ status: 200, data: writeHtml });
     const post = jest.fn(async url => {
       if (url.startsWith('https://upimg.dcinside.com/')) {
+        events.push('upload');
         return { status: 200, data: { files: [{ web__url: 'https://dcimg.test/one.png', file_temp_no: '101' }] } };
       }
-      if (url === 'https://gall.dcinside.com/block/block/') return { status: 200, data: 'fresh-block' };
-      if (url === 'https://gall.dcinside.com/board/forms/article_submit') return { status: 200, data: 'false||v3' };
+      if (url === 'https://gall.dcinside.com/block/block/') {
+        events.push('block');
+        return { status: 200, data: 'fresh-block' };
+      }
+      if (url === 'https://gall.dcinside.com/board/forms/article_submit') {
+        events.push('submit');
+        return { status: 200, data: 'false||v3' };
+      }
       throw new Error(`unexpected URL: ${url}`);
     });
     axios.create.mockReturnValue({ get, post });
@@ -79,6 +87,7 @@ describe('PC gallery writer', () => {
       headText: 0,
       jar: await loginJar(),
       images: [{ data: Buffer.from('png-data'), filename: 'one.png', contentType: 'image/png' }],
+      beforeSubmit: () => events.push('before-submit'),
     });
 
     expect(get).toHaveBeenCalledWith(
@@ -87,6 +96,7 @@ describe('PC gallery writer', () => {
     );
     const submitCalls = post.mock.calls.filter(([url]) => url === 'https://gall.dcinside.com/board/forms/article_submit');
     expect(submitCalls).toHaveLength(1);
+    expect(events).toEqual(['upload', 'block', 'before-submit', 'submit']);
     expect(submitCalls[0][1]).toContain('_GALLTYPE_=MI');
     expect(submitCalls[0][1]).toContain('file_write%5B0%5D%5Bfile_no%5D=101');
     expect(submitCalls[0][1]).toContain('headtext=0');
