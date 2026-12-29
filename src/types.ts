@@ -21,6 +21,7 @@ export interface CommentItem {
 }
 
 export interface Comments {
+  incomplete?: boolean;
   totalCount: number;
   items: CommentItem[];
 }
@@ -227,6 +228,7 @@ export interface MobileCreatePostOptions {
 }
 
 export interface MobileCreatePostResult {
+  challenge?: { type: 'turnstile' };
   success: boolean;
   postId?: string;
   redirectUrl?: string;
@@ -315,6 +317,7 @@ export interface MobileCreateCommentOptions {
 }
 
 export interface MobileCreateCommentResult {
+  challenge?: { type: 'turnstile' };
   success: boolean;
   commentId?: string;
   message?: string;

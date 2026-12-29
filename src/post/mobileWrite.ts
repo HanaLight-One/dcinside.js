@@ -1,3 +1,4 @@
+import { findTurnstileChallenge } from './turnstile';
 import { CookieJar } from 'tough-cookie';
 import * as cheerio from 'cheerio';
 import FormData from 'form-data';
@@ -328,7 +329,21 @@ export async function createMobilePost(options: MobileCreatePostOptions): Promis
     validateStatus: status => status >= 200 && status < 400,
   });
 
+  let filterBody = filterRes.data;
+  if (typeof filterBody === 'string') {
+    try { filterBody = JSON.parse(filterBody); } catch { /* May be a challenge page. */ }
+  }
+  const filterResult = filterBody?.result;
+  const denied = [false, 'false', 0, '0'].includes(filterResult);
+  const challenge = findTurnstileChallenge(filterBody, filterBody?.cause)
+    ?? (denied ? findTurnstileChallenge(writePage.data) : undefined);
+  if (challenge) {
+    return { success: false, challenge, responseStatus: filterRes.status, imageUrls, message: 'Turnstile 보안 확인 필요' };
+  }
   const blockKey = findBlockOrConKey(filterRes.data);
+  if (denied) {
+    return { success: false, responseStatus: filterRes.status, imageUrls, message: filterBody.cause || '게시글 사전검사 거절' };
+  }
   if (blockKey) fields.Block_key = blockKey;
 
   if (!fields.dcblock) {
@@ -374,6 +389,10 @@ export async function createMobilePost(options: MobileCreatePostOptions): Promis
   let redirectUrl = parsed.url;
   let postId = parsed.postId;
   const message = parsed.message;
+  const submitChallenge = findTurnstileChallenge(html, message);
+  if (submitChallenge) {
+    return { success: false, challenge: submitChallenge, responseStatus: submitRes.status, imageUrls, message: 'Turnstile 보안 확인 필요' };
+  }
   const success = submitRes.status >= 200 && submitRes.status < 400 && (!message || /등록되었습니다/.test(message));
   if (success && !postId) {
     try {

@@ -1,5 +1,6 @@
 import { URL } from 'node:url';
 import * as cheerio from 'cheerio';
+import { findTurnstileChallenge } from '../post/turnstile';
 import { CookieJar } from 'tough-cookie';
 import type {
   MobileCreateCommentOptions,
@@ -239,6 +240,7 @@ export async function createMobileComment(
       success: false,
       message: message || '댓글 등록에 실패했습니다.',
       responseStatus: commentRes.status,
+      challenge: findTurnstileChallenge(html, message) ?? findTurnstileChallenge(responseData),
       captchaKey: nextCaptchaKey,
       captchaImageUrl: nextCaptchaUrl,
       raw: typeof parsed === 'object' ? parsed : undefined,

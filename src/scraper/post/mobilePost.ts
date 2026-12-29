@@ -1,6 +1,8 @@
 import * as cheerio from 'cheerio';
-import { getWithRetry } from '../../http';
-import type { ProxyConfig } from '../../types';
+import config = require('../../config');
+import { getWithRetry, postWithRetry } from '../../http';
+import { delay } from '../../util';
+import type { CommentItem, ProxyConfig } from '../../types';
 const { removeNonContentElements } = require('./html');
 
 const MOBILE_BASE_URL = 'https://m.dcinside.com';
@@ -54,6 +56,110 @@ function processImagesMobile($container: cheerio.Cheerio, options: { mode?: 'rep
   return (mode === 'extract' || mode === 'both') ? imageUrls : null;
 }
 
+type CommentRow = Omit<CommentItem, 'parent'> & { isReply: boolean };
+
+function parseCommentRows($: ReturnType<typeof cheerio.load>): CommentRow[] {
+  const items: CommentRow[] = [];
+  const pageIds = new Set<string>();
+
+  $('.all-comment-lst > li').each((_, li) => {
+    const $li = $(li);
+    const id = String($li.attr('no') || '').trim();
+    if (id && pageIds.has(id)) return;
+    if (id) pageIds.add(id);
+    const nicknameEl = $li.find('a.nick, button.nick').first();
+    const nameRaw = normalizeText(nicknameEl.text()).replace(/^글쓴\s*/, '');
+    const userId = $li.find('.blockCommentId').first().attr('data-info') || '';
+    const ip = ($li.find('.ip').first().text() || '').replace(/[()]/g, '').trim();
+    const regDate = normalizeText($li.find('span.date').first().text());
+    const memoEl = $li.find('p.txt').first();
+    memoEl.find('br').replaceWith('\n');
+    const memo = memoEl.text().replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim();
+    if (!id && !nameRaw && !memo) return;
+    const klass = $li.attr('class') || '';
+    const isReply = /\bcomment-add\b/.test(klass);
+    items.push({
+      isReply,
+      id,
+      author: { userId, nickname: nameRaw, ip },
+      regDate,
+      memo,
+    });
+  });
+  return items;
+}
+
+/** 페이지 경계에서 겹친 댓글을 제거하고 등록순으로 정렬한 뒤에 답글의 부모를 결정한다. */
+function linkReplies(rows: CommentRow[]): CommentItem[] {
+  let parentId = '0';
+  return rows.map(({ isReply, ...item }) => {
+    if (!isReply && item.id) parentId = item.id;
+    return { ...item, parent: isReply ? parentId : '0' };
+  });
+}
+
+/**
+ * 게시글 HTML에는 최신 댓글 한 페이지만 들어 있으므로 나머지 페이지를 이어서 받습니다.
+ * 서버는 최신 페이지를 1페이지로 주기 때문에 역순으로 합쳐 등록순을 유지합니다.
+ */
+async function fetchAllComments(
+  firstHtml: string,
+  totalCount: number,
+  url: string,
+  options: { retryCount?: number; proxy?: ProxyConfig; headers: Record<string, string>; galleryId: string; postNo: string },
+): Promise<{ items: CommentItem[]; incomplete: boolean }> {
+  const { COMMENT_PAGE_SIZE, MAX_COMMENT_PAGES, DELAY_BETWEEN_REQUESTS } = config.CRAWL;
+  const { retryCount, proxy, headers, galleryId, postNo } = options;
+  const $first = cheerio.load(firstHtml);
+  const pages = [parseCommentRows($first)];
+  const seenIds = new Set(pages[0].map(row => row.id).filter(Boolean));
+  let overlap = 0;
+  let pageCount = Math.ceil(totalCount / COMMENT_PAGE_SIZE);
+
+  try {
+    for (let page = 2; page <= pageCount && page <= MAX_COMMENT_PAGES; page++) {
+      await delay(DELAY_BETWEEN_REQUESTS);
+      const payload = new URLSearchParams({
+        id: $first('#id').attr('value') || galleryId,
+        no: $first('#no').attr('value') || postNo,
+        cpage: String(page),
+        managerskill: '',
+        csort: '',
+        permission_pw: '',
+      });
+      const html = await postWithRetry(`${MOBILE_BASE_URL}/ajax/response-comment`, payload.toString(), {
+        responseType: 'text',
+        headers: {
+          ...headers,
+          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          'X-Requested-With': 'XMLHttpRequest',
+          'Referer': url,
+        },
+        retryCount,
+        ...(typeof proxy !== 'undefined' ? { proxy } : {}),
+      } as any);
+      const rows = parseCommentRows(cheerio.load(html));
+      const fresh = rows.filter(row => !row.id || !seenIds.has(row.id));
+      // 빈 페이지나 같은 페이지만 반복해서 받으면 중단하고 incomplete로 알린다.
+      if (!fresh.length) break;
+      for (const row of fresh) {
+        if (row.id) seenIds.add(row.id);
+      }
+      pages.push(fresh);
+
+      // 삭제된 댓글도 총수에 포함되므로 페이지 사이에서 실제로 겹친 번호만큼만 더 읽는다.
+      overlap += rows.length - fresh.length;
+      pageCount = Math.ceil((totalCount + overlap) / COMMENT_PAGE_SIZE);
+    }
+  } catch (e: any) {
+    // 본문과 이미 받은 댓글은 살리고, 누락은 incomplete로 알린다.
+    // eslint-disable-next-line no-console
+    console.error(`모바일 게시글 ${postNo} 댓글 일부 수집 실패 (${pages.length}/${pageCount}페이지): ${e.message}`);
+  }
+
+  return { items: linkReplies(pages.reverse().flat()), incomplete: pages.length < pageCount };
+}
+
 function parseMobilePostHtml(html: string, options: { extractImages?: boolean, includeImageSource?: boolean } = {}) {
   const { extractImages = true, includeImageSource = false } = options;
   const $ = cheerio.load(html);
@@ -92,33 +198,7 @@ function parseMobilePostHtml(html: string, options: { extractImages?: boolean, i
   let totalCount = 0;
   const totalHidden = $('#reple_totalCnt').attr('value');
   if (totalHidden) totalCount = parseInt(totalHidden, 10) || 0;
-  const items: any[] = [];
-  let currentParentId = '0';
-
-  $('.all-comment-lst > li').each((_, li) => {
-    const $li = $(li);
-    const id = String($li.attr('no') || '').trim();
-    const nicknameEl = $li.find('a.nick, button.nick').first();
-    const nameRaw = normalizeText(nicknameEl.text()).replace(/^글쓴\s*/, '');
-    const userId = $li.find('.blockCommentId').first().attr('data-info') || '';
-    const ip = ($li.find('.ip').first().text() || '').replace(/[()]/g, '').trim();
-    const regDate = normalizeText($li.find('span.date').first().text());
-    const memoEl = $li.find('p.txt').first();
-    memoEl.find('br').replaceWith('\n');
-    const memo = memoEl.text().replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim();
-    if (!id && !nameRaw && !memo) return;
-    const klass = $li.attr('class') || '';
-    const isReply = /\bcomment-add\b/.test(klass);
-    const parent = isReply ? (currentParentId || '0') : '0';
-    if (!isReply) currentParentId = id || currentParentId;
-    items.push({
-      parent,
-      id,
-      author: { userId, nickname: nameRaw, ip },
-      regDate,
-      memo,
-    });
-  });
+  const items = linkReplies(parseCommentRows($));
   if (!totalCount) totalCount = items.length;
 
   return { title, author, date, content, viewCount, recommendCount, dislikeCount, comments: { totalCount, items }, images: (extractImages && imageUrls && imageUrls.length) ? imageUrls : undefined };
@@ -148,6 +228,12 @@ async function getMobilePostContent(galleryId: string = 'chatgpt', no: string | 
     } as any);
     const parsed = parseMobilePostHtml(html, { extractImages, includeImageSource });
     if (!parsed) return null;
+    if (parsed.comments.totalCount > config.CRAWL.COMMENT_PAGE_SIZE) {
+      const { items, incomplete } = await fetchAllComments(html, parsed.comments.totalCount, url, {
+        retryCount, proxy, headers: MOBILE_HEADERS, galleryId, postNo,
+      });
+      parsed.comments = { ...parsed.comments, items, ...(incomplete ? { incomplete } : {}) };
+    }
     return { postNo, ...parsed };
   } catch (e: any) {
     // eslint-disable-next-line no-console

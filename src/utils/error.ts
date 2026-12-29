@@ -42,7 +42,9 @@ export class CrawlError extends Error {
   }
 
   isRetryable() {
-    return ['network', 'rate_limit', 'server'].includes(this.type);
+    const status = this.metadata?.status;
+    if (typeof status === 'number' && status >= 400 && status < 500 && status !== 408 && status !== 429) return false;
+    return ['network', 'rate_limit', 'server', 'timeout', 'connection'].includes(this.type);
   }
 }
 
@@ -64,6 +66,11 @@ export const createHttpError = (
   } else if (error?.code === 'ECONNABORTED') { type = 'timeout'; message = `요청 시간 초과: ${url}`; }
   else if (error?.code === 'ECONNREFUSED') { type = 'connection'; message = `연결이 거부되었습니다: ${url}`; }
 
-  return new CrawlError(message, type, error, { ...metadata, url, status });
+  const cloudflareChallenge = status === 403 && error?.response?.headers?.['cf-mitigated'] === 'challenge';
+
+  if (cloudflareChallenge) message = 'Cloudflare 보안 확인 필요 (HTTP 403)';
+  return new CrawlError(message, type, error, {
+    ...metadata, url, status, ...(cloudflareChallenge ? { cloudflareChallenge } : {}),
+  });
 };
 

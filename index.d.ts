@@ -24,6 +24,7 @@ declare module "@gurumnyang/dcinside.js" {
    * 댓글 데이터 타입
    */
   export interface Comments {
+    incomplete?: boolean;
     totalCount: number;
     items: Array<{
       parent: string;
@@ -144,6 +145,7 @@ declare module "@gurumnyang/dcinside.js" {
 
   /** 모바일 댓글 작성 결과 */
   export interface MobileCreateCommentResult {
+    challenge?: { type: 'turnstile' };
     success: boolean;
     commentId?: string;
     message?: string;

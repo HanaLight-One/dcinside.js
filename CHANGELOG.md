@@ -3,6 +3,8 @@
 모든 눈에 띄는 변경 사항은 이 파일에 기록합니다.
 
 ## [Unreleased]
+
+- HanaLight 포크: GurumNyang 1.16.0 (6ddcd9a)에서 댓글 페이지 병합, 부분 수집 표시, HTTP 재시도 횟수 처리를 선별 반영했다. 보안 확인 응답은 재시도하지 않고 Turnstile 감지 결과는 종류만 제공한다.
 - feat: `createPost({ galleryType })`로 PC 마이너·미니·인물 갤러리 글쓰기 지원
 - feat: PC 이미지 앞·뒤 HTML과 최대 50장 순서 업로드 지원
 - feat: 모바일 이미지 `start`, `end`, `inline` 배치와 기존 워터마크 비활성 옵션 호환
